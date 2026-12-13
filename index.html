@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #10141f; --panel: #1b2233; --ink: #f3f5fa; --muted: #9aa6bf; --accent: #ffcc33;
-    --lane-a: #c8553d; --lane-b: #b94a33; --line: rgba(255,255,255,.75); --stage: #2e7d43;
+    --stage: #2e7d43;
     --lh: 60px;
   }
   * { box-sizing: border-box; }
@@ -68,29 +68,32 @@
   .lane:first-child .label { border-radius: 8px 0 0 0; } .lane:last-child .label { border-radius: 0 0 0 8px; border-bottom: 0; }
   .label .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .label .place { margin-left: auto; flex: none; color: var(--accent); }
-  .track { flex: 1; position: relative; background: var(--lane-a); border-bottom: 2px solid var(--line); overflow: visible; }
-  .lane:nth-child(even) .track { background: var(--lane-b); }
+  .track { flex: 1; position: relative; border-bottom: 2px solid rgba(0,0,0,.35); overflow: hidden; }
+  .terrain { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .deco { position: absolute; transform: translate(-50%, -88%); line-height: 1; pointer-events: none; }
   .lane:last-child .track { border-bottom: 0; }
   .finish {
     position: absolute; right: 0; top: 0; bottom: 0; width: 16px;
     background: repeating-conic-gradient(#fff 0% 25%, #111 0% 50%) 0 0 / 16px 16px;
   }
-  .racer { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: center; will-change: transform; z-index: 2; }
+  .racer { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; will-change: transform; z-index: 2; }
   .bob { display: inline-block; }
   .racing .bob { animation: bob .35s ease-in-out infinite alternate; }
   .racer.stopped .bob, .racer.done .bob { animation: none; }
   @keyframes bob { from { transform: translateY(-6%); } to { transform: translateY(6%); } }
-  .sprite { display: inline-block; font-size: calc(var(--lh) * .72); line-height: 1; transform: scaleX(-1); transition: transform .15s; }
+  .sprite { display: inline-block; font-size: calc(var(--lh) * .5); line-height: 1; transform: scaleX(-1); transition: transform .15s; }
   .racer.back .sprite { transform: scaleX(1); }
   .racer.stopped .sprite { transform: scaleX(-1) rotate(-70deg); }
   .bubble {
-    position: absolute; left: 60%; top: -8%; font-size: calc(var(--lh) * .4); line-height: 1;
+    position: absolute; left: 70%; top: -45%; font-size: calc(var(--lh) * .3); line-height: 1;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); pointer-events: none;
   }
   #countdown {
     position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 5;
     font-size: 22vh; font-weight: 900; color: #fff; text-shadow: 0 6px 30px rgba(0,0,0,.7); background: rgba(0,0,0,.25); border-radius: 14px;
   }
+  #preview { --lh: 84px; margin-top: 12px; border-radius: 10px; overflow: hidden; }
+  #preview .track { border-bottom: 0; }
   #raceBtns { margin-top: 10px; display: flex; gap: 10px; }
 
   /* Results */
@@ -125,6 +128,7 @@
   <div class="card">
     <h2>Sport</h2>
     <div class="themes" id="themes"></div>
+    <div id="preview" class="lane racing"></div>
     <div class="row" style="margin-top:20px">
       <h2 style="margin:0">Race length</h2><span id="durLabel"></span>
     </div>
@@ -157,37 +161,37 @@
 
 <script>
 const THEMES = {
-  track: { name: 'Track', icon: '🏃', laneA: '#c8553d', laneB: '#b94a33', line: 'rgba(255,255,255,.8)', stage: '#2e7d43',
+  track: { name: 'Track', icon: '🏃', sky: '#2e7d43', ground: '#c8553d', edge: '#fff', h: p => .8, stage: '#1f5a30',
     go: 'And they\'re off the blocks!',
     back: ['{n} is running the wrong way!', '{n} forgot something at the start line…', '{n} thinks this is a relay and went back for the baton!'],
     stop: ['{n} stops to tie a shoelace.', '{n} is lying down on the track. Bold strategy.', '{n} pulled a hamstring!'],
     slow: ['{n} has a stitch.', '{n} is jogging and waving to the crowd.', '{n} is running into a headwind.'],
     boost: ['{n} finds another gear!', '{n} is sprinting like the exam starts in 2 minutes!', '{n} has a massive tailwind!'] },
-  swim: { name: 'Swimming', icon: '🏊', laneA: '#2f9fd8', laneB: '#2a94cb', line: 'rgba(255,221,87,.9)', stage: '#d7e4ea',
+  swim: { name: 'Swimming', icon: '🏊', sky: '#d3ebf5', ground: '#2f9fd8', edge: '#c4ebff', sink: .5, h: p => .5 + .025 * Math.sin(p * 40), stage: '#d7e4ea',
     go: 'A clean dive from everyone!',
     back: ['{n} turned too early and is swimming back!', '{n} is doing backstroke… in the wrong direction.', '{n} went back for their goggles!'],
     stop: ['{n} swallowed half the pool.', '{n} is floating. Just floating.', '{n} has a cramp!'],
     slow: ['{n} switched to doggy paddle.', '{n}\'s goggles are full of water.', '{n} is tangled in the lane rope.'],
     boost: ['{n} just saw a shark!', '{n} hits a perfect dolphin kick!', '{n} is flying through the water!'] },
-  cycle: { name: 'Cycling', icon: '🚴', laneA: '#5b6170', laneB: '#535968', line: 'rgba(255,255,255,.55)', stage: '#4f9a4a',
+  cycle: { name: 'Cycling', icon: '🚴', sky: 'linear-gradient(#8ecbf5,#dcf2ff)', ground: '#5aa24e', edge: '#565c68', edgeW: 6, h: p => .58 + .22 * Math.cos(p * 3 * Math.PI), deco: [[.1, '🌳', .4], [.5, '🌻', .25], [.82, '🌳', .4]], stage: '#3d7a3a',
     go: 'The peloton rolls out!',
     back: ['{n} missed the turn and is riding back!', '{n} is rolling backwards down the hill!', '{n} went back for a dropped water bottle!'],
     stop: ['{n} has a flat tyre!', '{n} dropped the chain.', '{n} stops for a croissant.'],
     slow: ['{n} hits the mountain stage.', '{n} is stuck in the wrong gear.', '{n} is riding into the mistral.'],
     boost: ['{n} attacks from the peloton!', '{n} is drafting behind the team car!', '{n} flies down the descent!'] },
-  horse: { name: 'Horse racing', icon: '🏇', laneA: '#4c9a3f', laneB: '#458f39', line: 'rgba(255,255,255,.6)', stage: '#8a6a45',
+  horse: { name: 'Horse racing', icon: '🏇', sky: 'linear-gradient(#9fd3f0,#e2f3d6)', ground: '#4c9a3f', edge: '#fff', h: p => .8 + .03 * Math.sin(p * 9), deco: [[.3, '🌳', .45], [.7, '🌳', .45]], stage: '#8a6a45',
     go: 'And they\'re out of the gates!',
     back: ['{n}\'s horse has changed its mind!', '{n} is galloping back to the stables!', '{n}\'s horse spotted a carrot behind them!'],
     stop: ['{n}\'s horse stops to eat some grass.', '{n} has been thrown off!', '{n}\'s horse refuses to continue without a contract.'],
     slow: ['{n}\'s horse is trotting politely.', '{n}\'s horse is admiring the scenery.', '{n} hits a patch of mud.'],
     boost: ['{n} is charging down the stretch!', '{n}\'s horse has smelled the finish line!', '{n} gallops at full tilt!'] },
-  f1: { name: 'Formula 1', icon: '🏎️', laneA: '#33363f', laneB: '#2c2f37', line: 'rgba(255,255,255,.5)', stage: '#b3202a',
+  f1: { name: 'Formula 1', icon: '🏎️', sky: 'linear-gradient(#3b3f4b,#5a606e)', ground: '#2c2f37', edge: '#e02b2b', edge2: '#fff', edgeW: 5, dash: '14 14', h: p => .8, deco: [[.25, '🏟️', .45], [.6, '🚩', .3]], stage: '#b3202a',
     go: 'It\'s lights out and away we go!',
     back: ['{n} has spun and is facing the wrong way!', '{n} is reversing down the straight!', '{n} missed the pit entry and is backing up!'],
     stop: ['{n} is in the pits. Very slow stop.', '{n} has stalled!', '{n} is in the gravel!'],
     slow: ['{n} is stuck behind the safety car.', '{n}\'s tyres are gone.', '{n} is saving fuel.'],
     boost: ['{n} opens the DRS!', '{n} sets the fastest lap!', '{n} is on fresh soft tyres!'] },
-  ski: { name: 'Skiing', icon: '⛷️', laneA: '#eef4fa', laneB: '#e1eaf4', line: 'rgba(60,110,190,.55)', stage: '#7fa6cf',
+  ski: { name: 'Skiing', icon: '⛷️', sky: 'linear-gradient(#6fa8e0,#cfe6fa)', ground: '#f8fbff', edge: '#c3d5e8', h: p => .3 + .52 * p + .03 * Math.sin(p * 14), deco: [[.1, '🌲', .4], [.36, '🌲', .45], [.62, '🚩', .25], [.86, '🌲', .4]], stage: '#7fa6cf',
     go: 'They push out of the start gate!',
     back: ['{n} is somehow sliding uphill!', '{n} missed a gate and is climbing back!', '{n} went back for a lost pole!'],
     stop: ['{n} has face-planted in the powder.', '{n} stops for a vin chaud.', '{n} lost a ski!'],
@@ -214,7 +218,7 @@ for (const [k, t] of Object.entries(THEMES)) {
   const l = document.createElement('label');
   l.innerHTML = `<input type="radio" name="theme" value="${k}"><span>${t.icon}</span>${t.name}`;
   l.querySelector('input').checked = k === themeKey;
-  l.querySelector('input').addEventListener('change', () => { themeKey = k; store.set('theme', k); });
+  l.querySelector('input').addEventListener('change', () => { themeKey = k; store.set('theme', k); buildPreview(); });
   $('#themes').append(l);
 }
 $('#groups').value = store.get('groups', 'Group 1\nGroup 2\nGroup 3\nGroup 4\nGroup 5\nGroup 6');
@@ -224,9 +228,50 @@ const fmtDur = s => s < 60 ? `≈ ${s} s` : `≈ ${Math.floor(s / 60)} min${s % 
 const showDur = () => { $('#durLabel').textContent = fmtDur(+$('#dur').value); store.set('dur', $('#dur').value); };
 $('#dur').addEventListener('input', showDur); showDur();
 
+// ---------- scenery ----------
+function buildTrack(t) {
+  const tr = document.createElement('div'); tr.className = 'track'; tr.style.background = t.sky;
+  let pts = '';
+  for (let i = 0; i <= 80; i++) pts += ` ${(i / 80 * 100).toFixed(2)},${(t.h(i / 80) * 100).toFixed(2)}`;
+  const line = (c, dash) => `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${t.edgeW || 3}" ${dash ? `stroke-dasharray="${dash}"` : ''} vector-effect="non-scaling-stroke"/>`;
+  const deco = (t.deco || []).map(([p, icon, size]) =>
+    `<span class="deco" style="left:${p * 100}%;top:${t.h(p) * 100}%;font-size:calc(var(--lh) * ${size})">${icon}</span>`).join('');
+  tr.innerHTML = `<svg class="terrain" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <polygon points="0,100${pts} 100,100" fill="${t.ground}"/>${t.edge2 ? line(t.edge2) : ''}${line(t.edge, t.dash)}</svg>${deco}
+    <div class="finish"></div><div class="racer"><span class="bob"><span class="sprite">${t.icon}</span></span><span class="bubble"></span></div>`;
+  return tr;
+}
+// Put a racer on the ground line at `pos` (0..1), tilted to match the slope.
+function place(el, pos, t, d) {
+  const x = pos * (d.w - d.rw - 16), pc = (x + d.rw / 2) / d.w;
+  const y = t.h(pc) * d.h - d.rh * (1 - (t.sink || 0));
+  const slope = (t.h(pc + .01) - t.h(pc - .01)) / .02 * d.h / d.w;
+  el.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan(slope)}rad)`;
+}
+function measure(tr) {
+  const rc = tr.querySelector('.racer');
+  return { w: tr.clientWidth, h: tr.clientHeight, rw: rc.offsetWidth, rh: rc.offsetHeight };
+}
+
+// ---------- setup preview ----------
+let pv = null;
+function buildPreview() {
+  const box = $('#preview'); box.innerHTML = '';
+  const tr = buildTrack(THEMES[themeKey]); box.append(tr);
+  pv = { tr, el: tr.querySelector('.racer'), t: THEMES[themeKey], start: performance.now() };
+}
+function previewTick(now) {
+  if (pv && pv.tr.offsetParent) {
+    const d = measure(pv.tr);
+    if (d.w) place(pv.el, ((now - pv.start) / 5000) % 1, pv.t, d);
+  }
+  requestAnimationFrame(previewTick);
+}
+buildPreview(); requestAnimationFrame(previewTick);
+
 // ---------- race state ----------
 let racers = [], T = 45, theme, raf = 0, last = 0, elapsed = 0, placed = 0, leader = null, lastLeadMsg = 0, timers = [];
-let trackW = 0, racerW = 0, finalOrder = [];
+let dims = { w: 0, h: 0, rw: 0, rh: 0 }, finalOrder = [];
 
 function say(msg) { $('#tickerText').textContent = msg; }
 function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
@@ -244,15 +289,14 @@ function startRace() {
   stopAll();
   T = +$('#dur').value; theme = THEMES[themeKey];
   const rs = document.documentElement.style;
-  rs.setProperty('--lane-a', theme.laneA); rs.setProperty('--lane-b', theme.laneB);
-  rs.setProperty('--line', theme.line); rs.setProperty('--stage', theme.stage);
+  rs.setProperty('--stage', theme.stage);
   $('#setup').style.display = 'none'; $('#results').style.display = 'none'; $('#race').style.display = 'flex';
 
   const lanes = $('#lanes'); lanes.innerHTML = ''; lanes.classList.remove('racing');
   racers = names.map(name => {
     const lane = document.createElement('div'); lane.className = 'lane';
-    lane.innerHTML = `<div class="label"><span class="name"></span><span class="place"></span></div>
-      <div class="track"><div class="finish"></div><div class="racer"><span class="bob"><span class="sprite">${theme.icon}</span></span><span class="bubble"></span></div></div>`;
+    lane.innerHTML = `<div class="label"><span class="name"></span><span class="place"></span></div>`;
+    lane.append(buildTrack(theme));
     lane.querySelector('.name').textContent = name;
     lanes.append(lane);
     return { name, pos: 0, mult: 1, fx: null, done: false, el: lane.querySelector('.racer'),
@@ -277,12 +321,12 @@ function layout() {
   const n = racers.length || 1;
   const avail = window.innerHeight - 210;
   document.documentElement.style.setProperty('--lh', Math.max(30, Math.min(84, avail / n)) + 'px');
-  const tr = document.querySelector('.track'), rc = document.querySelector('.racer');
-  if (tr && rc) { trackW = tr.clientWidth; racerW = rc.offsetWidth; racers.forEach(render); }
+  const tr = document.querySelector('#lanes .track');
+  if (tr) { dims = measure(tr); racers.forEach(render); }
 }
 window.addEventListener('resize', layout);
 
-function render(r) { r.el.style.transform = `translateX(${r.pos * (trackW - racerW)}px)`; }
+function render(r) { place(r.el, r.pos, theme, dims); }
 
 function randn() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); }
 
